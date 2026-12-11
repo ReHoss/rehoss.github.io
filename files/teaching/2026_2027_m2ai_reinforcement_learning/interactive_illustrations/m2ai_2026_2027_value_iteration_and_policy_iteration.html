@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Value iteration and policy iteration</title>
+<meta name="claude:search" content="Interactive teaching page on discounted Markov decision processes: value iteration and policy iteration executed one elementary step at a time, each click computing one candidate value, one maximum or one stopping test, with the current line of the algorithm highlighted. Two small examples, an inventory problem and a two-state problem, with a discount-factor slider, tables of iterates and convergence plots on a logarithmic scale.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<style>
+/* VOICE: a calm worksheet for a lecture room; exact numbers, no decoration.
+   IDEA: a debugger stepping through the algorithm of the sheet: the current line is lit, the current computation is written out.
+   PICTURE: the operator table filling cell by cell, each maximum lit in orange, beside the convergence traces.
+   COLOUR and TYPE: aluminium ground, black ink, orange pointer; Geist.
+   LAYOUT: control bar on top, then value iteration, then policy iteration, algorithm and tables left, plots right. */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#f7f7f8,#1c1e21);--ink:light-dark(#111214,#e9eaec);--mute:light-dark(#53575d,#a4a8ae);--line:light-dark(#c9cbcf,#363a40);--acc:#ff4f00;--accbg:light-dark(#ffe0d1,#4a2312);
+--s0:light-dark(#1d4ed8,#7aa2ff);--s1:light-dark(#0f766e,#4fd1c5);--s2:light-dark(#7c3aed,#b794f6);--s3:light-dark(#be185d,#f687b3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;font-weight:600;margin:0 0 8px;text-wrap:balance}
+h2{font-size:26px;line-height:1.15;font-weight:600;margin:0 0 6px}
+h3{font-size:16px;font-weight:600;margin:16px 0 6px}
+p{max-width:78ch;margin:6px 0}
+.sub{color:var(--mute)}
+.bar{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px;z-index:5}
+@media(min-width:900px){.bar{position:sticky;top:0}}
+label{font-size:14px;color:var(--mute);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select,input,button{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 10px}
+input[type=range]{padding:0;accent-color:var(--acc);width:180px;border:0;background:none}
+input[type=number]{width:96px}
+button{cursor:pointer;font-weight:500;background:var(--panel)}
+button.go{background:var(--ink);color:var(--bg);border-color:var(--ink);min-width:120px}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.gval{font-variant-numeric:tabular-nums;font-weight:600;color:var(--ink);min-width:3.5em}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}
+.two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:22px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+.algo{margin:6px 0;padding-left:0;list-style:none;counter-reset:step}
+.algo li{counter-increment:step;padding:5px 10px 5px 34px;border-radius:6px;margin:2px 0;position:relative;font-size:15px}
+.algo li::before{content:counter(step) ".";position:absolute;left:10px;font-weight:600}
+.algo li.on{background:var(--accbg);box-shadow:inset 4px 0 0 var(--acc)}
+.current{font-size:17px;border-left:4px solid var(--acc);padding:10px 12px;background:var(--bg);border-radius:0 8px 8px 0;overflow-x:auto;min-height:52px}
+.log{max-height:190px;overflow-y:auto;font-size:14px;color:var(--mute);margin:6px 0;padding-left:0;list-style:none}
+.log li{padding:3px 0;border-bottom:1px solid var(--line);white-space:normal}
+.scroll{overflow-x:auto}
+.tall{max-height:300px;overflow-y:auto}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}
+th,td{padding:5px 9px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-weight:500;color:var(--mute);background:var(--panel)}
+.tall th{position:sticky;top:0}
+td.l,th.l{text-align:left}
+td.hi{background:var(--accbg);box-shadow:inset 0 0 0 2px var(--acc)}
+td.now{outline:2px dashed var(--acc);outline-offset:-3px}
+td.cur{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+tr.stop td{background:var(--accbg)}
+.al{color:var(--mute);font-size:13px;margin-right:6px}
+.status{border-left:4px solid var(--acc);padding:6px 12px;margin:10px 0;background:var(--bg);border-radius:0 8px 8px 0}
+.fig{position:relative;height:260px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.ylab{position:absolute;left:14px;top:calc(50% - 14px);transform:translate(-50%,-50%) rotate(-90deg);white-space:nowrap;font-size:14px;color:var(--mute);pointer-events:none}
+.fig text{font-size:12px;fill:var(--mute);font-family:Geist,system-ui,sans-serif}
+.cap{font-size:14px;color:var(--mute);margin:12px 0 4px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute);margin-top:4px}
+.sw{display:inline-block;width:26px;border-top:2px solid;vertical-align:middle;margin-right:6px}
+.v0 input{width:84px}
+footer{font-size:13px;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:4px 6px}.current{font-size:15px}}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>Value iteration and policy iteration</h1>
+  <p class="sub">Practical Session 2, Part III. M2 Artificial Intelligence, Reinforcement Learning, Université Paris-Saclay, 2026–2027. The notation is that of the practical-session sheet.</p>
+
+  <div class="bar">
+    <label>Problem <select id="problem"><option value="inventory">Inventory problem (Example 2)</option><option value="two-state">Two-state problem (Example 1)</option></select></label>
+    <label class="tex">Discount factor $\gamma$ <input id="gamma" type="range" min="0.05" max="0.99" step="0.01" value="0.9"><span class="gval" id="gammaValue">0.90</span></label>
+    <label class="tex">Tolerance $\varepsilon$ <input id="eps" type="number" min="0.0001" step="0.001" value="0.01"></label>
+    <label>Play speed <select id="speed"><option value="1500">1 step per 1.5 s</option><option value="700" selected>1 step per 0.7 s</option><option value="200">1 step per 0.2 s</option></select></label>
+  </div>
+
+  <div class="card tex">
+    <h2>The optimality operator</h2>
+    <p>For $v:\mathcal S\to\mathbb R$, the optimality operator gives, for every $s\in\mathcal S$,
+    \[(\mathcal T^{\ast}v)(s)=\max_{a\in\mathcal A(s)}\Big\{r(s,a)+\gamma\sum_{s'\in\mathcal S}P(s'\mid s,a)\,v(s')\Big\}.\]
+    It is a contraction with modulus $\gamma$ for $\lVert v\rVert_\infty=\max_{s\in\mathcal S}|v(s)|$, and its unique fixed point is the value $V^{\ast}_{\gamma}$ (Theorem 3). A decision rule that attains the maximum at $V^{\ast}_{\gamma}$ in every state is conserving, and its stationary policy is optimal (Theorem 4).</p>
+    <details open><summary>Data of the problem and its value</summary><div class="scroll" id="data"></div><p id="valueLine"></p></details>
+  </div>
+
+  <div class="card">
+    <h2 class="tex">Value iteration (Theorem 5)</h2>
+    <div class="row v0 tex"><span>Initial function $v_0$:</span><span id="v0inputs" class="row"></span></div>
+    <div class="row"><button class="go" id="viNext">Next step</button><button id="viFinish">Finish this application of 𝒯*</button><button id="viRun">Run to the stopping rule</button><button id="viPlay">Play</button><button id="viReset">Reset</button></div>
+    <div class="two">
+      <div>
+        <ol class="algo tex" id="viAlgo">
+          <li>Choose $v_0:\mathcal S\to\mathbb R$ and $\varepsilon\in(0,+\infty)$, and set $n=0$.</li>
+          <li>Compute $v_{n+1}=\mathcal T^{\ast}v_n$: for every $s\in\mathcal S$, $v_{n+1}(s)=\max_{a\in\mathcal A(s)}\{r(s,a)+\gamma\sum_{s'}P(s'\mid s,a)\,v_n(s')\}$.</li>
+          <li>If $\lVert v_{n+1}-v_n\rVert_\infty<\varepsilon(1-\gamma)/(2\gamma)$, go to step 4. Otherwise replace $n$ by $n+1$ and return to step 2.</li>
+          <li>For every $s\in\mathcal S$, choose $d_\varepsilon(s)$ attaining $\max_{a\in\mathcal A(s)}\{r(s,a)+\gamma\sum_{s'}P(s'\mid s,a)\,v_{n+1}(s')\}$, and stop.</li>
+        </ol>
+        <h3>Current step</h3>
+        <div class="current" id="viCurrent"></div>
+        <h3 id="opTitle"></h3>
+        <div class="scroll" id="opTable"></div>
+        <details open><summary>Previous steps</summary><ol class="log" id="viLog"></ol></details>
+        <h3>Iterates</h3>
+        <div class="scroll tall" id="viTable"></div>
+      </div>
+      <div>
+        <p class="cap tex">Iterates $v_n(s)$ against $n$ (solid); the value $V^{\ast}_{\gamma}(s)$ (dashed).</p>
+        <div class="fig" id="figIterates"><svg></svg></div><div class="legend" id="legIterates"></div>
+        <p class="cap tex">Increments $\lVert v_{n+1}-v_n\rVert_\infty$ against $n$, logarithmic scale (solid); the bound $\gamma^{n}\lVert v_1-v_0\rVert_\infty$ given by the contraction (dashed); the threshold $\varepsilon(1-\gamma)/(2\gamma)$ (dotted).</p>
+        <div class="fig" id="figIncrements"><svg></svg></div><div class="legend" id="legIncrements"></div>
+        <div id="planeBox">
+          <p class="cap tex">Contraction in the plane $(v(s_1),v(s_2))$: iterates of $\mathcal T^{\ast}$ from $v_0$ and from $u_0=(-15,10)$, with $\lVert\mathcal T^{\ast}u-\mathcal T^{\ast}v\rVert_\infty\le\gamma\lVert u-v\rVert_\infty$.</p>
+          <div class="fig" id="figPlane"><svg></svg></div><div class="legend" id="legPlane"></div>
+          <p class="cap" id="planeRatio"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 class="tex">Policy iteration (Theorem 6)</h2>
+    <div class="row tex"><span>Initial decision rule $d_0\in\mathcal D$:</span><span id="d0inputs" class="row"></span></div>
+    <div class="row"><button class="go" id="piNext">Next step</button><button id="piRun">Run to termination</button><button id="piPlay">Play</button><button id="piReset">Reset</button></div>
+    <div class="two">
+      <div>
+        <ol class="algo tex" id="piAlgo">
+          <li>Choose $d_0\in\mathcal D$ and set $n=0$.</li>
+          <li>Policy evaluation: solve $(I-\gamma P_{d_n})v=r_{d_n}$, whose solution is $V^{d_n^{\infty}}_{\gamma}$ (Theorem 2).</li>
+          <li>Policy improvement: for every $s\in\mathcal S$, choose $d_{n+1}(s)$ attaining $\max_{a\in\mathcal A(s)}\{r(s,a)+\gamma\sum_{s'}P(s'\mid s,a)\,V^{d_n^{\infty}}_{\gamma}(s')\}$, with $d_{n+1}(s)=d_n(s)$ whenever $d_n(s)$ attains the maximum.</li>
+          <li>If $d_{n+1}=d_n$, stop. Otherwise replace $n$ by $n+1$ and return to step 2.</li>
+        </ol>
+        <h3>Current step</h3>
+        <div class="current" id="piCurrent"></div>
+        <h3 id="evalTitle"></h3><div class="scroll" id="evalTable"></div>
+        <h3 id="impTitle"></h3><div class="scroll" id="impTable"></div>
+        <details open><summary>Previous steps</summary><ol class="log" id="piLog"></ol></details>
+      </div>
+      <div>
+        <h3>Evaluated decision rules</h3>
+        <div class="scroll" id="piTable"></div>
+        <p class="cap tex">Values $V^{d_n^{\infty}}_{\gamma}(s)$ against $n$ (solid, non-decreasing in $n$); the value $V^{\ast}_{\gamma}(s)$ (dashed).</p>
+        <div class="fig" id="figPolicy"><svg></svg></div><div class="legend" id="legPolicy"></div>
+      </div>
+    </div>
+    <p class="status" id="compare"></p>
+  </div>
+
+  <footer><p>Data of Puterman (1994), Sections 3.1 and 3.2, as in the sheet. All quantities are computed in this page in double precision; the value $V^{\ast}_{\gamma}$ is obtained by policy iteration.</p></footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script>
+{
+// ENGINE START
+const range=n=>Array.from({length:n},(_,i)=>i);
+function makeInventory(){
+  const M=3,demand=[0.25,0.5,0.25],F=[0,6,8,8],O=a=>a===0?0:4+2*a,h=u=>u,S=range(M+1);
+  return {title:'inventory',stateTex:S.map(String),
+    acts:S.map(s=>range(M-s+1).map(a=>{const p=new Array(M+1).fill(0);demand.forEach((q,j)=>{p[Math.max(s+a-j,0)]+=q});return {tex:String(a),r:F[s+a]-O(a)-h(s+a),p}})),
+    d0:S.map(()=>0),u0:null};
+}
+function makeTwoState(){
+  return {title:'two-state',stateTex:['s_{1}','s_{2}'],
+    acts:[[{tex:'a_{1,1}',r:5,p:[0.5,0.5]},{tex:'a_{1,2}',r:10,p:[0,1]}],[{tex:'a_{2,1}',r:-1,p:[0,1]}]],
+    d0:[0,0],u0:[-15,10]};
+}
+function backup(mdp,g,v,s,k){const A=mdp.acts[s][k];let x=A.r;for(let t=0;t<v.length;t++)x+=g*A.p[t]*v[t];return x}
+function argmaxIndex(c,keep){const mx=Math.max(...c),tol=1e-9*(1+Math.abs(mx));if(keep!=null&&c[keep]>=mx-tol)return keep;return c.findIndex(x=>x>=mx-tol)}
+function applyOptimalityOperator(mdp,g,v){const cand=mdp.acts.map((A,s)=>A.map((_,k)=>backup(mdp,g,v,s,k)));return {cand,next:cand.map(c=>Math.max(...c)),greedy:cand.map(c=>argmaxIndex(c))}}
+function supNorm(a,b){let mx=0;for(let i=0;i<a.length;i++)mx=Math.max(mx,Math.abs(a[i]-b[i]));return mx}
+function solveLinear(A,b){const n=b.length,M=A.map((row,i)=>[...row,b[i]]);
+  for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;[M[c],M[p]]=[M[p],M[c]];
+    for(let r=0;r<n;r++){if(r===c)continue;const f=M[r][c]/M[c][c];for(let k=c;k<=n;k++)M[r][k]-=f*M[c][k]}}
+  return M.map((row,i)=>row[n]/row[i])}
+function evaluateRule(mdp,g,d){const n=mdp.acts.length;const sys=range(n).map(s=>range(n).map(t=>(s===t?1:0)-g*mdp.acts[s][d[s]].p[t]));const rd=range(n).map(s=>mdp.acts[s][d[s]].r);return {sys,rd,v:solveLinear(sys,rd)}}
+function improveRule(mdp,g,d,v){const cand=mdp.acts.map((A,s)=>A.map((_,k)=>backup(mdp,g,v,s,k)));return {cand,next:cand.map((c,s)=>argmaxIndex(c,d[s]))}}
+function runPolicyIteration(mdp,g,d0){let d=[...d0];const hist=[];for(let it=0;it<500;it++){const e=evaluateRule(mdp,g,d);hist.push({d,v:e.v});const im=improveRule(mdp,g,d,e.v);if(im.next.every((a,s)=>a===d[s]))return {hist,d,v:e.v};d=im.next}throw new Error('policy iteration did not stop')}
+function runValueIteration(mdp,g,eps,v0,maxIter=20000){const thr=eps*(1-g)/(2*g),it=[v0],inc=[];
+  for(let n=0;n<maxIter;n++){const r=applyOptimalityOperator(mdp,g,it[n]);it.push(r.next);inc.push(supNorm(r.next,it[n]));if(inc[n]<thr)return {it,inc,thr,stopN:n,greedy:applyOptimalityOperator(mdp,g,r.next).greedy}}
+  return {it,inc,thr,stopN:null,greedy:null}}
+// ENGINE END
+if(typeof document!=='undefined'){
+const T=String.raw,$=id=>document.getElementById(id);
+const m=t=>typeof katex!=='undefined'?katex.renderToString(t,{throwOnError:false}):t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const fx=(x,k=3)=>{if(!isFinite(x))return '—';const s=x.toFixed(k);return (/^-0\.0*$/.test(s)?s.slice(1):s).replace('-','−')};
+const fe=x=>{if(x===0)return '0';const [a,b]=x.toExponential(2).split('e');return `${a.replace('-','−')} × 10<sup>${String(+b).replace('-','−')}</sup>`};
+const tx=(x,k=3)=>{const s=x.toFixed(k);return /^-0\.0*$/.test(s)?s.slice(1):s};
+const par=x=>x<0?`(${tx(x)})`:tx(x);
+const texE=x=>{if(x===0)return '0';const [a,b]=x.toExponential(2).split('e');return `${a}\\times10^{${+b}}`};
+const COL=['var(--s0)','var(--s1)','var(--s2)','var(--s3)'];
+const builders={inventory:makeInventory,'two-state':makeTwoState};
+let mdp,g,eps,ref,vi,pi,timer=null;
+const nS=()=>mdp.acts.length,sTex=s=>mdp.stateTex[s],act=(s,k)=>mdp.acts[s][k].tex;
+const ruleTex=d=>'('+d.map((k,s)=>act(s,k)).join(',')+')';
+const vecT=v=>'('+v.map(x=>tx(x,3)).join(',\\ ')+')';
+const gT=()=>String(+g.toFixed(2));
+function candTex(s,k,v,name,val){const A=mdp.acts[s][k],terms=A.p.map((p,t)=>p?`${p}\\cdot ${par(v[t])}`:null).filter(Boolean);
+  return T`r(${sTex(s)},${A.tex})+\gamma\sum_{s'}P(s'\mid ${sTex(s)},${A.tex})\,${name}(s')=`+`${tx(A.r,0)}+${gT()}\\,(${terms.join('+')})=${tx(val)}`}
+
+// --- charts: drawn at real pixel size, redrawn on resize
+const drawers=new Map(),ro=new ResizeObserver(es=>{for(const e of es)drawers.get(e.target)?.()});
+function ticks(a,b,n){const st0=(b-a)/n,p=10**Math.floor(Math.log10(st0)),e=st0/p,st=(e<1.5?1:e<3?2:e<7?5:10)*p,out=[];for(let x=Math.ceil(a/st)*st;x<=b+st*1e-9;x+=st)out.push(+x.toFixed(10));return out}
+function plot(figId,legId,spec){const fig=$(figId);drawers.set(fig,()=>drawPlot(fig,spec));if(!fig.dataset.obs){ro.observe(fig);fig.dataset.obs='1'}let yl=fig.querySelector('.ylab');if(spec.yLabel){if(!yl){yl=document.createElement('div');yl.className='ylab';fig.appendChild(yl)}yl.innerHTML=spec.yLabel}else if(yl)yl.remove();drawPlot(fig,spec);
+  $(legId).innerHTML=spec.series.filter(s=>s.label).map(s=>`<span><span class="sw" style="border-top-color:${s.color};border-top-style:${s.dash==='dashed'?'dashed':s.dash==='dotted'?'dotted':'solid'}"></span>${s.label}</span>`).join('')}
+function drawPlot(fig,{series,logY,xLabel,yLabel}){
+  const svg=fig.querySelector('svg'),W=fig.clientWidth,H=fig.clientHeight;if(!W||!H)return;
+  const L=(W<520?46:60)+(yLabel?20:0),R=14,Tp=10,B=38,tr=y=>logY?Math.log10(y):y,xs=[],ys=[];
+  series.forEach(s=>s.pts.forEach(([x,y])=>{const ty=tr(y);if(isFinite(x)&&isFinite(ty)){xs.push(x);ys.push(ty)}}));
+  if(!xs.length){svg.innerHTML='';return}
+  let x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  if(x1===x0){x0-=1;x1+=1}if(y1===y0){y0-=1;y1+=1}
+  const py=(y1-y0)*0.07;y0-=py;y1+=py;if(series.some(s=>s.padX)){const px=(x1-x0)*0.07;x0-=px;x1+=px}
+  const X=x=>L+(x-x0)/(x1-x0)*(W-L-R),Y=y=>Tp+(y1-y)/(y1-y0)*(H-Tp-B);
+  let yt=logY?range(Math.floor(y1)-Math.ceil(y0)+1).map(i=>Math.ceil(y0)+i):ticks(y0,y1,W<520?4:5);
+  if(logY&&yt.length>7){const k=Math.ceil(yt.length/6);yt=yt.filter(t=>t%k===0)}
+  if(logY&&yt.length<2)yt=ticks(y0,y1,3);
+  const xt=ticks(x0,x1,W<520?3:6).filter(t=>xLabel!=='iteration n'||Number.isInteger(t));let h='';
+  for(const t of yt)h+=`<line x1="${L}" x2="${W-R}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(t)+4}" text-anchor="end">${logY&&Number.isInteger(t)?`10<tspan dy="-6" font-size="10">${String(t).replace('-','−')}</tspan>`:String(+t.toFixed(6)).replace('-','−')}</text>`;
+  for(const t of xt)h+=`<line x1="${X(t)}" x2="${X(t)}" y1="${H-B}" y2="${H-B+4}" stroke="var(--mute)"/><text x="${X(t)}" y="${H-B+17}" text-anchor="middle">${String(+t.toFixed(6)).replace('-','−')}</text>`;
+  h+=`<line x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}" stroke="var(--mute)"/><line x1="${L}" x2="${L}" y1="${Tp}" y2="${H-B}" stroke="var(--mute)"/>`;
+  h+=`<text x="${(L+W-R)/2}" y="${H-4}" text-anchor="middle">${xLabel}</text>`;
+  for(const s of series){const pts=s.pts.filter(([x,y])=>isFinite(x)&&isFinite(tr(y)));if(!pts.length)continue;
+    const dash=s.dash==='dashed'?'7 5':s.dash==='dotted'?'2 4':'';
+    if(s.dash!=='none')h+=`<path d="${pts.map(([x,y],i)=>(i?'L':'M')+X(x).toFixed(1)+' '+Y(tr(y)).toFixed(1)).join('')}" fill="none" stroke="${s.color}" stroke-width="${s.width||2}" stroke-dasharray="${dash}"/>`;
+    if(s.marks&&pts.length<=60)h+=pts.map(([x,y])=>`<circle cx="${X(x)}" cy="${Y(tr(y))}" r="${s.r||3}" fill="${s.color}"/>`).join('')}
+  svg.innerHTML=h}
+
+// --- candidate tables: cand[s][k] is null until computed
+function candTable(cand,{chosen,current,now,resultTex,result}){
+  const nA=Math.max(...cand.map(c=>c.length));
+  let h=`<table><thead><tr><th class="l">${m('s')}</th><th colspan="${nA}" class="l">candidates, one per ${m(T`a\in\mathcal A(s)`)}</th><th>${resultTex}</th></tr></thead><tbody>`;
+  cand.forEach((c,s)=>{h+=`<tr><td class="l">${m(sTex(s))}</td>`+range(nA).map(k=>{if(k>=c.length)return '<td></td>';
+    const cls=[chosen&&chosen[s]===k?'hi':'',now&&now[0]===s&&now[1]===k?'now':'',current&&current[s]===k?'cur':''].join(' ');
+    return `<td class="${cls}"><span class="al">${m(act(s,k)===String(k)?'a='+k:act(s,k))}</span>${c[k]===null?'·':fx(c[k])}</td>`}).join('')+`<td><b>${result(s)}</b></td></tr>`});
+  return h+'</tbody></table>'}
+function renderLog(id,log){const el=$(id);el.innerHTML=log.slice(-40).map(e=>`<li><span class="al">step ${e.line}</span>${e.msg()}</li>`).join('');el.scrollTop=1e9}
+function highlight(id,line){document.querySelectorAll(`#${id} li`).forEach((li,i)=>li.classList.toggle('on',i+1===line))}
+
+// --- value iteration as a sequence of elementary steps
+function* viProcess(){
+  const v0=vi.it[0];
+  yield {line:1,msg:()=>`${m(T`v_0=`+vecT(v0))}, ${m(T`\varepsilon=${eps}`)}, threshold ${m(T`\varepsilon(1-\gamma)/(2\gamma)=`+texE(vi.thr))}, ${m('n=0')}.`};
+  while(true){
+    const n=vi.it.length-1,v=vi.it[n],cand=mdp.acts.map(A=>A.map(()=>null)),next=new Array(nS()).fill(null),chosen=new Array(nS()).fill(null);
+    vi.work={n,cand,next,chosen,now:null};vi.final=null;
+    for(let s=0;s<nS();s++){
+      for(let k=0;k<mdp.acts[s].length;k++){const val=backup(mdp,g,v,s,k);cand[s][k]=val;vi.work.now=[s,k];
+        yield {line:2,msg:()=>m(candTex(s,k,v,`v_{${n}}`,val))}}
+      const c=cand[s].slice(),best=argmaxIndex(c);next[s]=c[best];chosen[s]=best;vi.work.now=null;
+      yield {line:2,msg:()=>m(T`v_{${n+1}}(${sTex(s)})=\max\{`+c.map(x=>tx(x)).join(',\\ ')+T`\}=`+tx(c[best]))+(c.length>1?`, attained by the action ${m(act(s,best))}.`:', the only admissible action.')};
+    }
+    const inc=supNorm(next,v);vi.it.push(next.slice());vi.inc.push(inc);
+    if(inc<vi.thr){vi.stopN=n;
+      yield {line:3,msg:()=>`${m(T`\lVert v_{${n+1}}-v_{${n}}\rVert_\infty=`+texE(inc)+'<'+texE(vi.thr))}: the stopping rule holds at ${m('n='+n)}; go to step 4.`};
+      const gr=applyOptimalityOperator(mdp,g,next),dist=supNorm(next,ref.v);vi.final={n,cand:gr.cand,greedy:gr.greedy};vi.work=null;
+      yield {line:4,final:true,msg:()=>`Greedy decision rule ${m(T`d_\varepsilon=`+ruleTex(gr.greedy))}, and ${m(T`\lVert v_{${n+1}}-V^{\ast}_{\gamma}\rVert_\infty=`+texE(dist)+T`<\varepsilon/2`)}. Stop.`};
+      return}
+    yield {line:3,msg:()=>`${m(T`\lVert v_{${n+1}}-v_{${n}}\rVert_\infty=`+texE(inc)+T`\ge`+texE(vi.thr))}: the stopping rule does not hold; ${m(T`n=${n+1}`)}, back to step 2.`};
+  }
+}
+function v0Values(){return range(nS()).map(s=>{const x=+$('v0_'+s).value;return isFinite(x)?x:0})}
+function resetVI(){stopPlay();vi={it:[v0Values()],inc:[],stopN:null,thr:eps*(1-g)/(2*g),log:[],step:null,done:false,work:null,final:null,drawn:-1};vi.gen=viProcess();renderVI()}
+function viNext(render=true){if(vi.done)return;const r=vi.gen.next();if(r.done){vi.done=true}else{vi.step=r.value;vi.log.push(r.value);if(vi.log.length>200)vi.log.shift();if(r.value.final)vi.done=true}if(render)renderVI()}
+function viFinish(){let guard=0;do{viNext(false)}while(!vi.done&&vi.step.line!==3&&guard++<1e5);renderVI()}
+function viRun(){let guard=0;while(!vi.done&&guard++<1e6)viNext(false);renderVI()}
+function renderVI(){
+  highlight('viAlgo',vi.step?.line);
+  $('viCurrent').innerHTML=vi.step?vi.step.msg():'Press Next step. Step 1 fixes the initial function, the tolerance and the threshold.';
+  renderLog('viLog',vi.log.slice(0,-1));
+  if(vi.final){const f=vi.final;$('opTitle').innerHTML=`Step 4: ${m(T`r(s,a)+\gamma\sum_{s'}P(s'\mid s,a)\,v_{${f.n+1}}(s')`)}, greedy action in orange`;
+    $('opTable').innerHTML=candTable(f.cand,{chosen:f.greedy,resultTex:m(T`d_\varepsilon(s)`),result:s=>m(act(s,f.greedy[s]))})}
+  else if(vi.work){const w=vi.work;$('opTitle').innerHTML=`Application ${m(T`v_{${w.n+1}}=\mathcal T^{\ast}v_{${w.n}}`)}: dashed, the candidate just computed; orange, the maximum`;
+    $('opTable').innerHTML=candTable(w.cand,{chosen:w.chosen,now:w.now,resultTex:m(T`v_{${w.n+1}}(s)`),result:s=>w.next[s]===null?'·':fx(w.next[s])})}
+  else{$('opTitle').innerHTML='';$('opTable').innerHTML=''}
+  $('viNext').disabled=$('viFinish').disabled=$('viRun').disabled=vi.done;
+  const N=vi.it.length;if(vi.drawn===N)return;vi.drawn=N;
+  const first=Math.max(0,N-200);
+  let h=`<table><thead><tr><th>${m('n')}</th>${range(nS()).map(s=>`<th>${m(T`v_n(${sTex(s)})`)}</th>`).join('')}<th>${m(T`\lVert v_n-v_{n-1}\rVert_\infty`)}</th></tr></thead><tbody>`;
+  if(first>0)h+=`<tr><td colspan="${nS()+2}" class="l">rows 0 to ${first-1} omitted</td></tr>`;
+  for(let i=first;i<N;i++)h+=`<tr class="${vi.stopN!==null&&i===vi.stopN+1?'stop':''}"><td>${i}</td>${vi.it[i].map(x=>`<td>${fx(x)}</td>`).join('')}<td>${i?fe(vi.inc[i-1]):'—'}</td></tr>`;
+  $('viTable').innerHTML=h+'</tbody></table>';$('viTable').scrollTop=1e9;
+  plot('figIterates','legIterates',{xLabel:'iteration n',yLabel:m(T`v_n(s)`),series:[
+    ...range(nS()).map(s=>({pts:vi.it.map((w,i)=>[i,w[s]]),color:COL[s],marks:true,label:m(T`v_n(${sTex(s)})`)})),
+    ...range(nS()).map(s=>({pts:[[0,ref.v[s]],[Math.max(N-1,1),ref.v[s]]],color:COL[s],dash:'dashed',width:1.5,label:m(T`V^{\ast}_{\gamma}(${sTex(s)})`)}))]});
+  plot('figIncrements','legIncrements',{logY:true,xLabel:'iteration n',yLabel:m(T`\lVert v_{n+1}-v_n\rVert_\infty`),series:[
+    {pts:vi.inc.map((x,i)=>[i,x]).filter(p=>p[1]>0),color:'var(--s0)',marks:true,label:m(T`\lVert v_{n+1}-v_n\rVert_\infty`)},
+    {pts:vi.inc.length?vi.inc.map((_,i)=>[i,g**i*vi.inc[0]]).filter(p=>p[1]>0):[],color:'var(--ink)',dash:'dashed',width:1.5,label:m(T`\gamma^{n}\lVert v_1-v_0\rVert_\infty`)},
+    {pts:[[0,vi.thr],[Math.max(N-2,1),vi.thr]],color:'var(--acc)',dash:'dotted',label:'threshold'}]});
+  $('planeBox').hidden=!mdp.u0;
+  if(mdp.u0){const us=[mdp.u0];for(let i=1;i<N;i++)us.push(applyOptimalityOperator(mdp,g,us[i-1]).next);
+    plot('figPlane','legPlane',{xLabel:'v(s₁)',yLabel:m('v(s_2)'),series:[
+      {pts:vi.it.map(w=>[w[0],w[1]]),color:'var(--s0)',marks:true,padX:true,label:m(T`v_n=(\mathcal T^{\ast})^{n}v_0`)},
+      {pts:us.map(w=>[w[0],w[1]]),color:'var(--s1)',marks:true,label:m(T`u_n=(\mathcal T^{\ast})^{n}u_0`)},
+      {pts:[[ref.v[0],ref.v[1]]],color:'var(--acc)',dash:'none',marks:true,r:6,label:m(T`V^{\ast}_{\gamma}`)}]});
+    const k=N-1;$('planeRatio').innerHTML=(k?`${m(T`\lVert u_{${k}}-v_{${k}}\rVert_\infty/\lVert u_{${k-1}}-v_{${k-1}}\rVert_\infty`)} = ${fx(supNorm(us[k],vi.it[k])/supNorm(us[k-1],vi.it[k-1]),4)} ${m(T`\le\gamma`)} = ${g.toFixed(2)}. `:'')}}
+
+// --- policy iteration as a sequence of elementary steps
+function* piProcess(){
+  const d0=pi.d.slice();
+  yield {line:1,msg:()=>`${m(T`d_0=`+ruleTex(d0))}, ${m('n=0')}.`};
+  while(true){
+    const n=pi.hist.length,d=pi.d.slice(),e=evaluateRule(mdp,g,d);
+    pi.ev={n,d,...e};pi.hist.push({d,v:e.v});pi.work=null;
+    yield {line:2,msg:()=>`Solution of ${m(T`(I-\gamma P_{d_{${n}}})\,v=r_{d_{${n}}}`)}: ${m(T`V^{d_{${n}}^{\infty}}_{\gamma}=`+vecT(e.v))}.`};
+    const cand=mdp.acts.map(A=>A.map(()=>null)),next=new Array(nS()).fill(null);pi.work={n,cand,next,now:null,d};
+    for(let s=0;s<nS();s++){
+      for(let k=0;k<mdp.acts[s].length;k++){const val=backup(mdp,g,e.v,s,k);cand[s][k]=val;pi.work.now=[s,k];
+        yield {line:3,msg:()=>m(candTex(s,k,e.v,T`V^{d_{${n}}^{\infty}}_{\gamma}`,val))}}
+      const c=cand[s].slice(),best=argmaxIndex(c,d[s]),mx=Math.max(...c);next[s]=best;pi.work.now=null;
+      yield {line:3,msg:()=>best===d[s]?`${m(T`d_{${n}}(${sTex(s)})=${act(s,d[s])}`)} attains the maximum ${m(tx(mx))} and is kept: ${m(T`d_{${n+1}}(${sTex(s)})=${act(s,best)}`)}.`
+        :`${m(T`d_{${n}}(${sTex(s)})=${act(s,d[s])}`)} gives ${m(tx(c[d[s]])+'<'+tx(mx))}: ${m(T`d_{${n+1}}(${sTex(s)})=${act(s,best)}`)}.`};
+    }
+    if(next.every((a,s)=>a===d[s])){
+      yield {line:4,final:true,msg:()=>`${m(T`d_{${n+1}}=d_{${n}}=`+ruleTex(d))}: stop after ${n+1} evaluation${n?'s':''}. The stationary policy ${m(T`d_{${n}}^{\infty}`)} is optimal, and ${m(T`V^{d_{${n}}^{\infty}}_{\gamma}=V^{\ast}_{\gamma}`)} (Theorem 6).`};return}
+    yield {line:4,msg:()=>`${m(T`d_{${n+1}}=`+ruleTex(next)+T`\neq d_{${n}}`)}: ${m(T`n=${n+1}`)}, back to step 2.`};
+    pi.d=next.slice();
+  }
+}
+function d0Values(){return range(nS()).map(s=>+$('d0_'+s).value)}
+function resetPI(){stopPlay();pi={d:d0Values(),hist:[],ev:null,work:null,log:[],step:null,done:false,drawn:-1};pi.gen=piProcess();renderPI()}
+function piNext(render=true){if(pi.done)return;const r=pi.gen.next();if(r.done){pi.done=true}else{pi.step=r.value;pi.log.push(r.value);if(r.value.final)pi.done=true}if(render)renderPI()}
+function piRun(){let guard=0;while(!pi.done&&guard++<1e5)piNext(false);renderPI()}
+function renderPI(){
+  highlight('piAlgo',pi.step?.line);
+  $('piCurrent').innerHTML=pi.step?pi.step.msg():'Press Next step. Step 1 fixes the initial decision rule.';
+  renderLog('piLog',pi.log.slice(0,-1));
+  if(pi.ev){const e=pi.ev,n=e.n;
+    $('evalTitle').innerHTML=`Evaluation of ${m(T`d_{${n}}=`+ruleTex(e.d))}: ${m(T`(I-\gamma P_{d_{${n}}})\,v=r_{d_{${n}}}`)}`;
+    $('evalTable').innerHTML=`<table><thead><tr><th class="l">${m('s')}</th>${range(nS()).map(t=>`<th>${m(T`(I-\gamma P_{d_{${n}}})(s,${sTex(t)})`)}</th>`).join('')}<th>${m(T`r_{d_{${n}}}(s)`)}</th><th>${m(T`V^{d_{${n}}^{\infty}}_{\gamma}(s)`)}</th></tr></thead><tbody>`+
+      range(nS()).map(s=>`<tr><td class="l">${m(sTex(s))}</td>${e.sys[s].map(x=>`<td>${fx(x)}</td>`).join('')}<td>${fx(e.rd[s])}</td><td><b>${fx(e.v[s])}</b></td></tr>`).join('')+'</tbody></table>'}
+  else{$('evalTitle').innerHTML='';$('evalTable').innerHTML=''}
+  if(pi.work){const w=pi.work,n=w.n;$('impTitle').innerHTML=`Improvement: ${m(T`r(s,a)+\gamma\sum_{s'}P(s'\mid s,a)\,V^{d_{${n}}^{\infty}}_{\gamma}(s')`)}; underlined, ${m(T`d_{${n}}(s)`)}; dashed, the candidate just computed; orange, the action chosen`;
+    $('impTable').innerHTML=candTable(w.cand,{chosen:w.next,current:w.d,now:w.now,resultTex:m(T`d_{${n+1}}(s)`),result:s=>w.next[s]===null?'·':m(act(s,w.next[s]))})}
+  else{$('impTitle').innerHTML='';$('impTable').innerHTML=''}
+  $('piNext').disabled=$('piRun').disabled=pi.done;
+  const K=pi.hist.length;if(pi.drawn===K)return;pi.drawn=K;
+  $('piTable').innerHTML=`<table><thead><tr><th>${m('n')}</th><th class="l">${m('d_n')}</th>${range(nS()).map(s=>`<th>${m(T`V^{d_n^{\infty}}_{\gamma}(${sTex(s)})`)}</th>`).join('')}</tr></thead><tbody>`+
+    pi.hist.map((h,i)=>`<tr><td>${i}</td><td class="l">${m(ruleTex(h.d))}</td>${h.v.map(x=>`<td>${fx(x,2)}</td>`).join('')}</tr>`).join('')+'</tbody></table>';
+  plot('figPolicy','legPolicy',{xLabel:'iteration n',yLabel:m(T`V^{d_n^{\infty}}_{\gamma}(s)`),series:[
+    ...range(nS()).map(s=>({pts:pi.hist.map((h,i)=>[i,h.v[s]]),color:COL[s],marks:true,label:m(T`V^{d_n^{\infty}}_{\gamma}(${sTex(s)})`)})),
+    ...range(nS()).map(s=>({pts:[[0,ref.v[s]],[Math.max(K-1,1),ref.v[s]]],color:COL[s],dash:'dashed',width:1.5,label:m(T`V^{\ast}_{\gamma}(${sTex(s)})`)}))]})}
+
+function renderCompare(){const full=runValueIteration(mdp,g,eps,v0Values()),pf=runPolicyIteration(mdp,g,d0Values());
+  $('compare').innerHTML=`Effort at ${m(T`\gamma=${g.toFixed(2)}`)}, ${m(T`\varepsilon=${eps}`)}: value iteration from ${m('v_0')} meets its stopping rule at ${m('n='+full.stopN)}, after ${full.stopN+1} applications of ${m(T`\mathcal T^{\ast}`)}; policy iteration from ${m('d_0')} stops after ${pf.hist.length} evaluations, each one a linear system of size ${nS()}.`}
+function renderData(){
+  let h=`<table><thead><tr><th class="l">${m('s')}</th><th class="l">${m(T`a\in\mathcal A(s)`)}</th><th>${m('r(s,a)')}</th>${range(nS()).map(t=>`<th>${m(T`P(${sTex(t)}\mid s,a)`)}</th>`).join('')}</tr></thead><tbody>`;
+  mdp.acts.forEach((A,s)=>A.forEach((a,k)=>{h+=`<tr><td class="l">${k?'':m(sTex(s))}</td><td class="l">${m(a.tex)}</td><td>${fx(a.r,0)}</td>${a.p.map(x=>`<td>${x?String(x):'0'}</td>`).join('')}</tr>`}));
+  $('data').innerHTML=h+'</tbody></table>';
+  $('valueLine').innerHTML=`At ${m(T`\gamma=${g.toFixed(2)}`)}: ${m(T`V^{\ast}_{\gamma}=`+vecT(ref.v))}, attained by the conserving decision rule ${m(T`d^{\ast}=`+ruleTex(ref.d))}.`}
+function buildInputs(){
+  $('v0inputs').innerHTML=range(nS()).map(s=>`<label>${m(T`v_0(${sTex(s)})`)}<input type="number" step="1" id="v0_${s}" value="0"></label>`).join('');
+  $('d0inputs').innerHTML=range(nS()).map(s=>`<label>${m(T`d_0(${sTex(s)})`)}<select id="d0_${s}">${mdp.acts[s].map((a,k)=>`<option value="${k}" ${k===mdp.d0[s]?'selected':''}>${a.tex.replace(/_\{(\d),(\d)\}/,(_,i,j)=>'₀₁₂₃'[i]+','+'₀₁₂₃'[j])}</option>`).join('')}</select></label>`).join('');
+  range(nS()).forEach(s=>{$('v0_'+s).addEventListener('change',()=>{resetVI();renderCompare()});$('d0_'+s).addEventListener('change',()=>{resetPI();renderCompare()})})}
+function stopPlay(){if(timer){clearInterval(timer);timer=null}$('viPlay').textContent='Play';$('piPlay').textContent='Play'}
+function play(which){if(timer){stopPlay();return}
+  const step=which==='vi'?()=>{viNext();if(vi.done)stopPlay()}:()=>{piNext();if(pi.done)stopPlay()};
+  if((which==='vi'?vi:pi).done)return;timer=setInterval(step,+$('speed').value);$(which+'Play').textContent='Pause'}
+function resetAll(rebuild){
+  if(rebuild){mdp=builders[$('problem').value]();buildInputs()}
+  g=+$('gamma').value;$('gammaValue').textContent=g.toFixed(2);const e=+$('eps').value;eps=isFinite(e)&&e>0?e:0.01;
+  ref=runPolicyIteration(mdp,g,mdp.d0);renderData();resetVI();resetPI();renderCompare()}
+$('problem').addEventListener('change',()=>resetAll(true));
+$('gamma').addEventListener('input',()=>resetAll(false));
+$('eps').addEventListener('change',()=>resetAll(false));
+$('speed').addEventListener('change',stopPlay);
+$('viNext').addEventListener('click',()=>{stopPlay();viNext()});$('viFinish').addEventListener('click',()=>{stopPlay();viFinish()});$('viRun').addEventListener('click',()=>{stopPlay();viRun()});$('viPlay').addEventListener('click',()=>play('vi'));$('viReset').addEventListener('click',resetVI);
+$('piNext').addEventListener('click',()=>{stopPlay();piNext()});$('piRun').addEventListener('click',()=>{stopPlay();piRun()});$('piPlay').addEventListener('click',()=>play('pi'));$('piReset').addEventListener('click',resetPI);
+if(typeof renderMathInElement!=='undefined')document.querySelectorAll('.tex,footer').forEach(el=>renderMathInElement(el,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'$',right:'$',display:false}],throwOnError:false}));
+resetAll(true);
+}
+}
+</script>
+</body>
+</html>

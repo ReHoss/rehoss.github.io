@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stochastic approximation</title>
+<meta name="claude:search" content="Interactive teaching page on stochastic approximation: the search for a zero of a continuous function under a deterministic perturbation, and the Robbins–Monro algorithm as a noisy gradient descent in the plane, executed one iteration at a time. Step-size and noise selectors show which hypothesis fails, with plots of the iterates, of the partial sums of the perturbation series and of the trajectory on contour lines.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<style>
+/* VOICE: a calm worksheet for a lecture room; exact numbers, no decoration.
+   IDEA: a debugger stepping through a recursion: each click is one iteration, written out with its numbers.
+   PICTURE: the iterates approaching the zero, beside the function whose zero is sought and the partial sums of the perturbation.
+   COLOUR and TYPE: aluminium ground, black ink, orange pointer; Geist.
+   LAYOUT: one card per theorem, controls and step log left, plots right. */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#f7f7f8,#1c1e21);--ink:light-dark(#111214,#e9eaec);--mute:light-dark(#53575d,#a4a8ae);--line:light-dark(#c9cbcf,#363a40);--acc:#ff4f00;--accbg:light-dark(#ffe0d1,#4a2312);
+--s0:light-dark(#1d4ed8,#7aa2ff);--s1:light-dark(#0f766e,#4fd1c5);--s2:light-dark(#7c3aed,#b794f6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;font-weight:600;margin:0 0 8px;text-wrap:balance}
+h2{font-size:26px;line-height:1.15;font-weight:600;margin:0 0 6px}
+h3{font-size:16px;font-weight:600;margin:16px 0 6px}
+p{max-width:78ch;margin:6px 0}
+.sub{color:var(--mute)}
+label{font-size:14px;color:var(--mute);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select,input,button{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 10px}
+input[type=number]{width:96px}
+button{cursor:pointer;font-weight:500;background:var(--panel)}
+button.go{background:var(--ink);color:var(--bg);border-color:var(--ink);min-width:120px}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:8px 0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+.hyp{list-style:none;padding:0;margin:6px 0}
+.hyp li{padding:4px 10px;border-radius:6px;margin:2px 0;font-size:15px}
+.hyp li.no{background:var(--accbg);box-shadow:inset 4px 0 0 var(--acc)}
+.hyp b{display:inline-block;min-width:2.4em}
+.current{font-size:17px;border-left:4px solid var(--acc);padding:10px 12px;background:var(--bg);border-radius:0 8px 8px 0;overflow-x:auto;min-height:52px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}
+th,td{padding:5px 9px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-weight:500;color:var(--mute)}
+.fig{position:relative;height:260px}.fig.sq{height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.ylab{position:absolute;left:14px;top:calc(50% - 14px);transform:translate(-50%,-50%) rotate(-90deg);white-space:nowrap;font-size:14px;color:var(--mute);pointer-events:none}
+.fig text{font-size:12px;fill:var(--mute);font-family:Geist,system-ui,sans-serif}
+.cap{font-size:14px;color:var(--mute);margin:12px 0 4px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute);margin-top:4px}
+.sw{display:inline-block;width:26px;border-top:2px solid;vertical-align:middle;margin-right:6px}
+.note{font-size:14px;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:4px 6px}.current{font-size:15px}}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>Stochastic approximation</h1>
+  <p class="sub">Practical Session 3, Part I. M2 Artificial Intelligence, Reinforcement Learning, Université Paris-Saclay, 2026–2027. The notation is that of the practical-session sheet.</p>
+
+  <div class="card">
+    <h2>Theorem 1: zero of a continuous function under a deterministic perturbation</h2>
+    <p class="tex">The recursion \[x_{n+1}=x_n+\alpha_n\big(f(x_n)-\ell+\varepsilon_{n+1}\big),\qquad n\ge1,\]
+    is applied to the data of Question 2: $f:\mathbb R\to\mathbb R$, $f(x)=-(x-2)/(1+|x-2|)$, $\ell=0$, the zero $x^{\ast}=2$, and the perturbation $\varepsilon_n=\sin(3n)$ for $n\ge2$.</p>
+    <div class="row">
+      <label class="tex">Step sizes $\alpha_n$ <select id="aStep"><option value="inv">1/n (Question 2)</option><option value="sqrt">1/√n</option><option value="const">0.1, constant</option><option value="sq">1/n²</option></select></label>
+      <label class="tex">Perturbation $\varepsilon_n$ <select id="aPert"><option value="sin">sin(3n)</option><option value="zero">0</option></select></label>
+      <label class="tex">$x_1$ <input id="aX1" type="number" step="1" value="-4"></label>
+      <label>Horizontal axis <select id="aAxis"><option value="log">logarithmic</option><option value="lin">linear</option></select></label>
+    </div>
+    <div class="row"><button class="go" id="aNext">Next step</button><button id="a10">+10 steps</button><button id="a100">+100 steps</button><button id="aAll">Run to n = 20000</button><button id="aPlay">Play</button><button id="aReset">Reset</button></div>
+    <div class="two">
+      <div>
+        <h3>Hypotheses of Theorem 1 for the chosen data</h3>
+        <ul class="hyp" id="aHyp"></ul>
+        <h3>Current step</h3>
+        <div class="current" id="aCurrent"></div>
+        <h3>Last iterations</h3>
+        <div class="scroll" id="aTable"></div>
+      </div>
+      <div>
+        <p class="cap tex">Iterates $x_n$ against $n$ (solid); the zero $x^{\ast}=2$ (dashed).</p>
+        <div class="fig" id="aFigIterates"><svg></svg></div><div class="legend" id="aLegIterates"></div>
+        <p class="cap tex">The function $f$ (dashed), the level $\ell=0$ (dotted), and the current iterate $x_n$ (orange): $f>0$ on $(-\infty,x^{\ast})$ and $f<0$ on $(x^{\ast},+\infty)$, so the drift $\alpha_n f(x_n)$ points towards $x^{\ast}$.</p>
+        <div class="fig" id="aFigFunction"><svg></svg></div><div class="legend" id="aLegFunction"></div>
+        <p class="cap tex">Partial sums $\sum_{k=1}^{n}\alpha_k\varepsilon_{k+1}$ of the series that Theorem 1 requires to converge (solid).</p>
+        <div class="fig" id="aFigSeries"><svg></svg></div><div class="legend" id="aLegSeries"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Theorem 2 (Robbins–Monro): noisy gradient descent in the plane</h2>
+    <p class="tex">The recursion \[X_{n+1}=X_n+\alpha_n Y_{n+1},\qquad Y_{n+1}=f(X_n)+\xi_{n+1},\]
+    is applied to the data of Question 3: $L:\mathbb R^{2}\to\mathbb R$, $L(x,y)=\tfrac12(x^{2}+10y^{2})$, $f=-\nabla L$, that is $f(x,y)=(-x,-10y)$, independent Gaussian vectors $\xi_n$ of mean $0$ and covariance matrix $4I$, and $X_1=(-4,3)$. The coordinates of $X_n$ are written $(x_n,y_n)$.</p>
+    <div class="row">
+      <label class="tex">Step sizes $\alpha_n$ <select id="bStep"><option value="inv">1/n (Question 3)</option><option value="shift">1/(n+10)</option><option value="const">0.05, constant</option></select></label>
+      <label class="tex">Noise $\xi_n$ <select id="bNoise"><option value="gauss">Gaussian, covariance 4I</option><option value="zero">0</option></select></label>
+      <label>Seed <input id="bSeed" type="number" step="1" value="0"></label>
+      <label>Window <select id="bWindow"><option value="all">all iterates</option><option value="zoom">[−5, 5] × [−5, 5]</option></select></label>
+    </div>
+    <div class="row"><button class="go" id="bNext">Next step</button><button id="b10">+10 steps</button><button id="b100">+100 steps</button><button id="bAll">Run to n = 1000</button><button id="bPlay">Play</button><button id="bReset">Reset</button></div>
+    <div class="two">
+      <div>
+        <h3>Hypotheses of Theorem 2, case (A2), for the chosen data</h3>
+        <ul class="hyp" id="bHyp"></ul>
+        <h3>Current step</h3>
+        <div class="current" id="bCurrent"></div>
+        <h3>Last iterations</h3>
+        <div class="scroll" id="bTable"></div>
+        <p class="note">The Gaussian draws come from the generator of this page, seeded by the seed field. They differ from the draws of the notebook, so the trajectory differs from the values given in the solution.</p>
+      </div>
+      <div>
+        <p class="cap tex">Trajectory $(X_n)_{n\ge1}$ (solid) on contour lines of $L$ (dotted), and the minimiser $(0,0)$ (orange).</p>
+        <div class="fig sq" id="bFigPlane"><svg></svg></div><div class="legend" id="bLegPlane"></div>
+        <p class="cap tex">$|x_n|$ and $|y_n|$ against $n$, logarithmic scales (solid).</p>
+        <div class="fig" id="bFigCoordinates"><svg></svg></div><div class="legend" id="bLegCoordinates"></div>
+      </div>
+    </div>
+  </div>
+  <footer class="note tex"><p>Data of Questions 2 and 3 of the sheet. Theorem 1 is Duflo (1997), Proposition 1.2.3, page 11; Theorem 2 is Duflo (1997), Theorem 1.4.26, pages 29–30.</p></footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script>
+{
+// ENGINE START
+const driftOne=x=>-(x-2)/(1+Math.abs(x-2));
+const stepOne={inv:n=>1/n,sqrt:n=>1/Math.sqrt(n),const:()=>0.1,sq:n=>1/(n*n)};
+const pertOne={sin:n=>Math.sin(3*n),zero:()=>0};
+function runOne(stepKey,pertKey,x1,N){let x=x1;for(let n=1;n<=N;n++)x=x+stepOne[stepKey](n)*(driftOne(x)+pertOne[pertKey](n+1));return x}
+const stepTwo={inv:n=>1/n,shift:n=>1/(n+10),const:()=>0.05};
+function mulberry32(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}}
+function gaussianGenerator(seed){const u=mulberry32(seed);let spare=null;return()=>{if(spare!==null){const s=spare;spare=null;return s}let a=0;while(a===0)a=u();const b=u(),r=Math.sqrt(-2*Math.log(a));spare=r*Math.sin(2*Math.PI*b);return r*Math.cos(2*Math.PI*b)}}
+// ENGINE END
+if(typeof document!=='undefined'){
+const T=String.raw,$=id=>document.getElementById(id);
+const m=t=>typeof katex!=='undefined'?katex.renderToString(t,{throwOnError:false}):t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const fx=(x,k=4)=>{if(!isFinite(x))return '—';const s=x.toFixed(k);return (/^-0\.0*$/.test(s)?s.slice(1):s).replace('-','−')};
+const tx=(x,k=4)=>{const s=x.toFixed(k);return /^-0\.0*$/.test(s)?s.slice(1):s};
+const par=x=>x<0?`(${tx(x)})`:tx(x);
+let timer=null;
+
+// --- charts at real pixel size; optional logarithmic axes and fixed windows
+const drawers=new Map(),ro=new ResizeObserver(es=>{for(const e of es)drawers.get(e.target)?.()});
+function ticks(a,b,n){const st0=(b-a)/n,p=10**Math.floor(Math.log10(st0)),e=st0/p,st=(e<1.5?1:e<3?2:e<7?5:10)*p,out=[];for(let x=Math.ceil(a/st)*st;x<=b+st*1e-9;x+=st)out.push(+x.toFixed(10));return out}
+function logTicks(a,b){let t=[];for(let k=Math.ceil(a);k<=Math.floor(b);k++)t.push(k);if(t.length>7){const s=Math.ceil(t.length/6);t=t.filter(k=>k%s===0)}return t}
+const lab=t=>String(+t.toFixed(6)).replace('-','−');
+const powLab=k=>`10<tspan dy="-6" font-size="10">${String(k).replace('-','−')}</tspan>`;
+function thin(pts){if(pts.length<=3000)return pts;const s=Math.ceil(pts.length/3000),o=pts.filter((_,i)=>i%s===0);o.push(pts.at(-1));return o}
+function plot(figId,legId,spec){const fig=$(figId);drawers.set(fig,()=>drawPlot(fig,spec));if(!fig.dataset.obs){ro.observe(fig);fig.dataset.obs='1'}let yl=fig.querySelector('.ylab');if(spec.yLabel){if(!yl){yl=document.createElement('div');yl.className='ylab';fig.appendChild(yl)}yl.innerHTML=spec.yLabel}else if(yl)yl.remove();drawPlot(fig,spec);
+  $(legId).innerHTML=spec.series.filter(s=>s.label).map(s=>`<span><span class="sw" style="border-top-color:${s.color};border-top-style:${s.dash==='dashed'?'dashed':s.dash==='dotted'?'dotted':'solid'}"></span>${s.label}</span>`).join('')}
+function drawPlot(fig,{series,logX,logY,xLabel,yLabel,xr,yr}){
+  const svg=fig.querySelector('svg'),W=fig.clientWidth,H=fig.clientHeight;if(!W||!H)return;
+  const L=(W<520?46:60)+(yLabel?20:0),R=14,Tp=10,B=38,tX=x=>logX?Math.log10(x):x,tY=y=>logY?Math.log10(y):y,xs=[],ys=[];
+  const tp=series.map(s=>({...s,pts:thin(s.pts.map(([x,y])=>[tX(x),tY(y)]).filter(([x,y])=>isFinite(x)&&isFinite(y)))}));
+  tp.forEach(s=>{if(!s.noFit)s.pts.forEach(([x,y])=>{xs.push(x);ys.push(y)})});
+  if(!xs.length){svg.innerHTML='';return}
+  let x0,x1,y0,y1;
+  if(xr){[x0,x1]=xr.map(tX)}else{x0=Math.min(...xs);x1=Math.max(...xs);if(x1===x0){x0-=1;x1+=1}if(!logX){const p=(x1-x0)*0.04;x0-=p;x1+=p}}
+  if(yr){[y0,y1]=yr.map(tY)}else{y0=Math.min(...ys);y1=Math.max(...ys);if(y1===y0){y0-=1;y1+=1}const p=(y1-y0)*0.07;y0-=p;y1+=p}
+  const X=x=>L+(x-x0)/(x1-x0)*(W-L-R),Y=y=>Tp+(y1-y)/(y1-y0)*(H-Tp-B),cid=fig.id+'Clip';
+  const yt=logY?logTicks(y0,y1):ticks(y0,y1,W<520?4:5),xt=logX?logTicks(x0,x1):ticks(x0,x1,W<520?3:6);
+  let h=`<defs><clipPath id="${cid}"><rect x="${L}" y="${Tp}" width="${W-L-R}" height="${H-Tp-B}"/></clipPath></defs>`;
+  for(const t of yt)h+=`<line x1="${L}" x2="${W-R}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(t)+4}" text-anchor="end">${logY?powLab(t):lab(t)}</text>`;
+  for(const t of xt)h+=`<line x1="${X(t)}" x2="${X(t)}" y1="${H-B}" y2="${H-B+4}" stroke="var(--mute)"/><text x="${X(t)}" y="${H-B+17}" text-anchor="middle">${logX?powLab(t):lab(t)}</text>`;
+  h+=`<line x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}" stroke="var(--mute)"/><line x1="${L}" x2="${L}" y1="${Tp}" y2="${H-B}" stroke="var(--mute)"/><text x="${(L+W-R)/2}" y="${H-4}" text-anchor="middle">${xLabel}</text><g clip-path="url(#${cid})">`;
+  for(const s of tp){if(!s.pts.length)continue;const dash=s.dash==='dashed'?'7 5':s.dash==='dotted'?'2 4':'';
+    if(s.dash!=='none')h+=`<path d="${s.pts.map(([x,y],i)=>(i?'L':'M')+X(x).toFixed(1)+' '+Y(y).toFixed(1)).join('')}" fill="none" stroke="${s.color}" stroke-width="${s.width||2}" stroke-dasharray="${dash}"/>`;
+    if(s.marks&&s.pts.length<=60)h+=s.pts.map(([x,y])=>`<circle cx="${X(x)}" cy="${Y(y)}" r="${s.r||3}" fill="${s.color}"/>`).join('')}
+  svg.innerHTML=h+'</g>'}
+function hypList(id,items){$(id).innerHTML=items.map(([ok,t])=>`<li class="${ok?'':'no'}"><b>${ok?'yes':'no'}</b>${t}</li>`).join('')}
+function stopPlay(){if(timer){clearInterval(timer);timer=null}$('aPlay').textContent='Play';$('bPlay').textContent='Play'}
+function play(btn,step,done){if(timer){stopPlay();return}timer=setInterval(()=>{step(1);if(done())stopPlay()},400);$(btn).textContent='Pause'}
+
+// --- Theorem 1
+const NA=20000;let A;
+const alphaTexA=n=>({inv:T`\tfrac{1}{${n}}`,sqrt:T`\tfrac{1}{\sqrt{${n}}}`,const:'0.1',sq:T`\tfrac{1}{${n}^{2}}`})[$('aStep').value];
+function resetA(){stopPlay();const x1=+$('aX1').value;A={x:[isFinite(x1)?x1:-4],S:[0],rows:[],msg:null};renderA(true)}
+function stepA(k){const sk=$('aStep').value,pk=$('aPert').value;
+  for(let i=0;i<k&&A.x.length<=NA;i++){const n=A.x.length,x=A.x[n-1],al=stepOne[sk](n),ep=pertOne[pk](n+1),f=driftOne(x),xn=x+al*(f+ep);
+    A.x.push(xn);A.S.push(A.S.at(-1)+al*ep);A.rows.push({n,al,ep,f,xn});if(A.rows.length>12)A.rows.shift();
+    const at=alphaTexA(n);A.msg=()=>m(T`x_{${n+1}}=x_{${n}}+\alpha_{${n}}\big(f(x_{${n}})-\ell+\varepsilon_{${n+1}}\big)=${tx(x)}+${at}\,\big(${par(f)}-0+${par(ep)}\big)=${tx(xn)}`)+
+      (pk==='sin'?`<br><span class="note">with ${m(T`\varepsilon_{${n+1}}=\sin(${3*(n+1)})=${tx(ep)}`)} and ${m(T`f(x_{${n}})=-(x_{${n}}-2)/(1+|x_{${n}}-2|)=${tx(f)}`)}</span>`:`<br><span class="note">with ${m(T`f(x_{${n}})=${tx(f)}`)}</span>`)}
+  renderA(false)}
+function renderA(reset){
+  const sk=$('aStep').value,pk=$('aPert').value,N=A.x.length;
+  hypList('aHyp',[[true,` ${m('f')} continuous, ${m(T`f(x^{\ast})=\ell`)}, ${m(T`(f(x)-\ell)(x-x^{\ast})<0`)} for ${m(T`x\neq x^{\ast}`)}, ${m(T`|f(x)|\le K(1+|x|)`)} with ${m('K=1')}`],
+    [sk!=='const',` ${m(T`(\alpha_n)_{n\ge1}`)} positive and decreasing to ${m('0')}`+(sk==='const'?`: ${m(T`\alpha_n=0.1`)} for every ${m('n')}`:'')],
+    [sk!=='sq',` ${m(T`\sum_{n\ge1}\alpha_n=+\infty`)}`+(sk==='sq'?`: ${m(T`\sum_{n\ge1}1/n^{2}=\pi^{2}/6`)}`:'')],
+    [pk==='zero'||sk!=='const',` ${m(T`\sum_{n\ge1}\alpha_n\varepsilon_{n+1}`)} converges`+(pk==='zero'?': every term is 0':sk==='const'?`: its terms ${m(T`0.1\sin(3(n+1))`)} do not tend to ${m('0')}`:sk==='sq'?': absolutely convergent':': Dirichlet\'s test, the partial sums of '+m(T`\sin(3k)`)+' being bounded')]]);
+  $('aCurrent').innerHTML=A.msg?A.msg():`Press Next step to compute ${m('x_2')} from ${m(T`x_1=${tx(A.x[0],0)}`)}.`;
+  $('aTable').innerHTML=`<table><thead><tr><th>${m('n')}</th><th>${m(T`\alpha_n`)}</th><th>${m(T`\varepsilon_{n+1}`)}</th><th>${m(T`f(x_n)`)}</th><th>${m(T`x_{n+1}`)}</th></tr></thead><tbody>`+A.rows.map(r=>`<tr><td>${r.n}</td><td>${fx(r.al,5)}</td><td>${fx(r.ep)}</td><td>${fx(r.f)}</td><td><b>${fx(r.xn)}</b></td></tr>`).join('')+'</tbody></table>';
+  const logX=$('aAxis').value==='log',pts=A.x.map((x,i)=>[i+1,x]);
+  plot('aFigIterates','aLegIterates',{logX,xLabel:'iteration n',yLabel:m('x_n'),series:[{pts,color:'var(--s0)',marks:true,label:m(T`x_n`)},{pts:[[1,2],[Math.max(N,2),2]],color:'var(--ink)',dash:'dashed',width:1.5,label:m(T`x^{\ast}=2`)}]});
+  const lo=Math.min(-6,...A.x.slice(-1))-0.5,hi=Math.max(8,...A.x.slice(-1))+0.5,grid=Array.from({length:201},(_,i)=>lo+(hi-lo)*i/200),xc=A.x.at(-1);
+  plot('aFigFunction','aLegFunction',{xLabel:'x',yLabel:m('f(x)'),series:[{pts:grid.map(x=>[x,driftOne(x)]),color:'var(--s1)',dash:'dashed',label:m('f')},{pts:[[lo,0],[hi,0]],color:'var(--mute)',dash:'dotted',label:m(T`\ell=0`)},
+    {pts:[[2,0]],color:'var(--ink)',dash:'none',marks:true,r:4,label:m(T`x^{\ast}`)},{pts:[[xc,driftOne(xc)]],color:'var(--acc)',dash:'none',marks:true,r:6,label:m(T`(x_n,f(x_n))`)}]});
+  plot('aFigSeries','aLegSeries',{logX,xLabel:'iteration n',yLabel:m(T`\sum_{k=1}^{n}\alpha_k\varepsilon_{k+1}`),series:[{pts:A.S.slice(1).map((s,i)=>[i+1,s]),color:'var(--s2)',marks:true,label:m(T`\sum_{k=1}^{n}\alpha_k\varepsilon_{k+1}`)}]});
+  $('aNext').disabled=$('a10').disabled=$('a100').disabled=$('aAll').disabled=N>NA}
+
+// --- Theorem 2
+const NB=1000;let B;
+const alphaTexB=n=>({inv:T`\tfrac{1}{${n}}`,shift:T`\tfrac{1}{${n+10}}`,const:'0.05'})[$('bStep').value];
+function resetB(){stopPlay();const sd=+$('bSeed').value;B={X:[[-4,3]],rows:[],msg:null,gauss:gaussianGenerator(isFinite(sd)?sd:0)};renderB()}
+function stepB(k){const sk=$('bStep').value,noisy=$('bNoise').value==='gauss';
+  for(let i=0;i<k&&B.X.length<=NB;i++){const n=B.X.length,[x,y]=B.X[n-1],al=stepTwo[sk](n),z1=B.gauss(),z2=B.gauss(),xi=noisy?[2*z1,2*z2]:[0,0],f=[-x,-10*y],Xn=[x+al*(f[0]+xi[0]),y+al*(f[1]+xi[1])];
+    B.X.push(Xn);B.rows.push({n,al,xi,Xn});if(B.rows.length>12)B.rows.shift();
+    const at=alphaTexB(n),v=p=>`(${tx(p[0],3)},\\ ${tx(p[1],3)})`;
+    B.msg=()=>m(T`X_{${n+1}}=X_{${n}}+\alpha_{${n}}\big(f(X_{${n}})+\xi_{${n+1}}\big)=${v([x,y])}+${at}\,\big(${v(f)}+${v(xi)}\big)=${v(Xn)}`)+`<br><span class="note">with ${m(T`f(X_{${n}})=(-x_{${n}},-10\,y_{${n}})`)}`+(noisy?` and ${m(T`\xi_{${n+1}}`)} drawn from the Gaussian law of mean ${m('0')} and covariance ${m('4I')}`:'')+'</span>'}
+  renderB()}
+function renderB(){
+  const sk=$('bStep').value,noisy=$('bNoise').value==='gauss',N=B.X.length;
+  hypList('bHyp',[[true,` ${m('f')} continuous, ${m('f(0,0)=0')}, ${m(T`\langle f(x,y),(x,y)\rangle=-x^{2}-10y^{2}<0`)} for ${m(T`(x,y)\neq(0,0)`)}`],
+    [true,` ${m(T`\sigma^{2}(x,y)+\lVert f(x,y)\rVert^{2}=${noisy?8:0}+x^{2}+100y^{2}\le100(1+x^{2}+y^{2})`)}`],
+    [sk!=='const',` ${m(T`(\alpha_n)`)} positive and decreasing to ${m('0')}`+(sk==='const'?`: ${m(T`\alpha_n=0.05`)} for every ${m('n')}`:'')],
+    [true,` ${m(T`\sum_n\alpha_n=+\infty`)}`],
+    [sk!=='const',` ${m(T`\sum_n\alpha_n^{2}<+\infty`)}`+(sk==='const'?`: ${m(T`\sum_n0.05^{2}=+\infty`)}`:'')]]);
+  $('bCurrent').innerHTML=B.msg?B.msg():`Press Next step to compute ${m('X_2')} from ${m('X_1=(-4,3)')}.`;
+  $('bTable').innerHTML=`<table><thead><tr><th>${m('n')}</th><th>${m(T`\alpha_n`)}</th><th>${m(T`\xi_{n+1}`)}</th><th>${m(T`x_{n+1}`)}</th><th>${m(T`y_{n+1}`)}</th></tr></thead><tbody>`+B.rows.map(r=>`<tr><td>${r.n}</td><td>${fx(r.al,5)}</td><td>(${fx(r.xi[0],2)}, ${fx(r.xi[1],2)})</td><td><b>${fx(r.Xn[0],3)}</b></td><td><b>${fx(r.Xn[1],3)}</b></td></tr>`).join('')+'</tbody></table>';
+  const zoom=$('bWindow').value==='zoom';
+  const ex=zoom?5:Math.max(5,...B.X.map(p=>Math.abs(p[0])))*1.08,ey=zoom?5:Math.max(5,...B.X.map(p=>Math.abs(p[1])))*1.08,Lmax=0.5*(ex*ex+10*ey*ey);
+  const contours=[];for(let c=0.5;c<=Lmax*4;c*=4)contours.push({pts:Array.from({length:121},(_,i)=>{const t=2*Math.PI*i/120;return [Math.sqrt(2*c)*Math.cos(t),Math.sqrt(c/5)*Math.sin(t)]}),color:'var(--mute)',dash:'dotted',width:1,noFit:true});
+  if(contours.length)contours[0].label=m(T`\{L=c\}`);
+  plot('bFigPlane','bLegPlane',{xLabel:'x',yLabel:m('y'),xr:[-ex,ex],yr:[-ey,ey],series:[...contours,{pts:B.X,color:'var(--s0)',marks:true,label:m(T`X_n`)},{pts:[[0,0]],color:'var(--acc)',dash:'none',marks:true,r:5,label:'minimiser (0, 0)'}]});
+  plot('bFigCoordinates','bLegCoordinates',{logX:true,logY:true,xLabel:'iteration n',yLabel:m(T`|x_n|,\ |y_n|`),series:[{pts:B.X.map((p,i)=>[i+1,Math.abs(p[0])]),color:'var(--s0)',marks:true,label:m(T`|x_n|`)},{pts:B.X.map((p,i)=>[i+1,Math.abs(p[1])]),color:'var(--s1)',marks:true,label:m(T`|y_n|`)}]});
+  $('bNext').disabled=$('b10').disabled=$('b100').disabled=$('bAll').disabled=N>NB}
+
+['aStep','aPert','aX1'].forEach(id=>$(id).addEventListener('change',resetA));$('aAxis').addEventListener('change',()=>renderA(false));
+['bStep','bNoise','bSeed'].forEach(id=>$(id).addEventListener('change',resetB));$('bWindow').addEventListener('change',renderB);
+$('aNext').addEventListener('click',()=>{stopPlay();stepA(1)});$('a10').addEventListener('click',()=>{stopPlay();stepA(10)});$('a100').addEventListener('click',()=>{stopPlay();stepA(100)});$('aAll').addEventListener('click',()=>{stopPlay();stepA(NA)});$('aReset').addEventListener('click',resetA);
+$('aPlay').addEventListener('click',()=>play('aPlay',stepA,()=>A.x.length>NA));
+$('bNext').addEventListener('click',()=>{stopPlay();stepB(1)});$('b10').addEventListener('click',()=>{stopPlay();stepB(10)});$('b100').addEventListener('click',()=>{stopPlay();stepB(100)});$('bAll').addEventListener('click',()=>{stopPlay();stepB(NB)});$('bReset').addEventListener('click',resetB);
+$('bPlay').addEventListener('click',()=>play('bPlay',stepB,()=>B.X.length>NB));
+if(typeof renderMathInElement!=='undefined')document.querySelectorAll('.tex').forEach(el=>renderMathInElement(el,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'$',right:'$',display:false}],throwOnError:false}));
+resetA();resetB();
+}
+}
+</script>
+</body>
+</html>
