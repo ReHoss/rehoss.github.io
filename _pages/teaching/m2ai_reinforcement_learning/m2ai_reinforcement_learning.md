@@ -38,6 +38,7 @@ The practical sessions take place on Fridays at the PUIO, room E105.
 
 #### Practical Session 3 (11 December 2026): Stochastic Approximation and Reinforcement Learning
 * [Notebook]({{ site.baseurl }}/files/teaching/2026_2027_m2ai_reinforcement_learning/practical_sessions/m2ai_2026_2027_practical_session_3.ipynb) - [Exercise sheet]({{ site.baseurl }}/files/teaching/2026_2027_m2ai_reinforcement_learning/practical_sessions/m2ai_2026_2027_practical_session_3.pdf)
+* [Notebook with solutions]({{ site.baseurl }}/files/teaching/2026_2027_m2ai_reinforcement_learning/practical_sessions/m2ai_2026_2027_practical_session_3_solution.ipynb) - [Exercise sheet with solutions]({{ site.baseurl }}/files/teaching/2026_2027_m2ai_reinforcement_learning/practical_sessions/m2ai_2026_2027_practical_session_3_solution.pdf)
 * [Interactive illustration: stochastic approximation, step by step]({{ site.baseurl }}/files/teaching/2026_2027_m2ai_reinforcement_learning/interactive_illustrations/m2ai_2026_2027_stochastic_approximation.html)
 
 <div style="margin-top: 4em;"></div>
